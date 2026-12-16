@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#134e4a">
+<title>Night Shift</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f3f5f8;color:#17202a}
+header{background:#1f4e79;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:2}header small{display:block;opacity:.85}
+main{max-width:720px;margin:auto;padding:12px}
+.card{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:12px;margin-bottom:10px}
+input,select,button{font:inherit;width:100%;min-height:48px;border-radius:10px;border:1px solid #c3ccd6;padding:8px 12px;background:#fff;color:inherit}
+button{background:#1f4e79;color:#fff;border:0;font-weight:600;margin-top:8px}button:disabled{opacity:.5}
+button.alt{background:#e7edf3;color:#17202a}button.out{background:#b4541a}
+label{font-size:13px;color:#56636f;display:block;margin-top:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.num{font-size:24px;font-weight:700}.sub{font-size:13px;color:#56636f}
+.tag{float:right;font-size:12px;padding:3px 8px;border-radius:8px;background:#e3f3e6;color:#1d6b32}
+.Working{background:#fff1d6;color:#8a5a00}.Mismatch,.Missing{background:#fde4e4;color:#a12020}
+#msg{position:fixed;left:12px;right:12px;bottom:12px;padding:12px;border-radius:10px;background:#17202a;color:#fff;z-index:5}
+#cam,#view{position:fixed;inset:0;background:#000;z-index:4;display:flex;flex-direction:column;padding:12px}
+video,#cam img,#view img{flex:1;min-height:0;width:100%;object-fit:contain}
+[hidden]{display:none!important}
+
+/* Warm Textile theme */
+body{background:#faf6f0;color:#292524}
+header{background:#134e4a;padding:calc(16px + env(safe-area-inset-top)) 18px 18px;border-radius:0 0 22px 22px;font-size:19px}header small{font-size:13px}
+main{padding:14px 14px 96px}
+.card{border:0;border-radius:18px;padding:14px;box-shadow:0 1px 4px rgba(68,48,30,.09)}
+input,select{border-color:#e7ddd0;border-radius:14px;background:#fff}
+button{background:#0f766e;border-radius:14px;min-height:50px}
+button.alt{background:#f1e9dd;color:#44403c}button.out{background:#c2572b}
+label,.sub{color:#78716c}.num{color:#134e4a}
+#punch{min-height:64px;font-size:18px;margin-top:14px}#count{text-align:center;min-height:64px;border-radius:14px}
+.tag{border-radius:20px;padding:4px 10px;background:#ccfbf1;color:#115e59}
+#today,#yest{min-height:40px;border-radius:30px}#today.on,#yest.on{background:#0f766e;color:#fff}
+#nav{position:fixed;left:0;right:0;bottom:0;background:#fff;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -1px 6px rgba(68,48,30,.12);z-index:3}
+#nav button{margin:0;min-height:46px}#nav button.alt{background:transparent;color:#78716c}
+#msg{bottom:86px}
+#today,#yest{margin-bottom:8px}
+.tag.Working{background:#fef3c7;color:#92400e}.tag.Mismatch,.tag.Missing{background:#fee2e2;color:#b91c1c}
+</style>
+</head>
+<body>
+<header><b id="title">Night Shift</b><small id="who"></small></header>
+<main>
+  <section id="pinBox" class="card" hidden>
+    <label for="pin">Enter your PIN (4 to 6 digits). First time: create a new PIN.</label>
+    <input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <button id="pinBtn">Continue</button>
+  </section>
+
+  <section id="inc" class="card" hidden>
+    <div id="shiftInfo" class="sub"></div>
+    <label for="count">Number of persons</label>
+    <input id="count" type="number" inputmode="numeric" min="1" max="500" style="font-size:24px">
+    <button id="punch"></button>
+  </section>
+
+  <section id="adm" hidden>
+    <nav id="nav"><button id="tabR">Dashboard</button><button id="tabU" class="alt">Users</button></nav>
+    <div id="rep">
+      <div class="g2"><div><label for="from">From date</label><input type="date" id="from"></div>
+      <div><label for="to">To date</label><input type="date" id="to"></div></div>
+      <div class="g2"><button class="alt" id="today">Today</button><button class="alt" id="yest">Yesterday</button></div>
+      <div class="g2"><select id="fUnit" aria-label="Unit"></select><select id="fName" aria-label="Incharge"></select></div>
+      <div class="g2"><button id="load">Refresh</button><button class="alt" id="csv">Download Excel (CSV)</button></div>
+      <div class="g2" id="stats" style="margin:10px 0"></div>
+      <div id="list"></div>
+    </div>
+    <div id="usr" hidden>
+      <div class="card"><b>Add incharge</b>
+        <label for="nName">Name</label><input id="nName" maxlength="40">
+        <label for="nUnit">Unit</label><select id="nUnit"></select>
+        <button id="add">Create link</button></div>
+      <div class="card" id="ownerBox"><b>Owner admin</b><div class="sub">Only 2 admins: you and owner. A new owner replaces the old one.</div>
+        <label for="oName">Owner name</label><input id="oName" maxlength="40"><button id="setOwner">Set owner and create link</button></div>
+      <div class="card" id="linkBox" hidden><div class="sub">Send this link to the person. It is shown only once.</div>
+        <input id="link" readonly><button id="share">Share / Copy link</button></div>
+      <div id="users"></div>
+    </div>
+  </section>
+</main>
+
+<div id="cam" hidden>
+  <video id="video" playsinline autoplay muted></video><img id="shot" alt="Captured photo" hidden>
+  <div class="g2" id="liveBtns"><button class="alt" id="close">Back</button><button id="snap">Take photo</button><button class="alt" id="flip">Switch camera</button></div>
+  <div class="g2" id="sendBtns" hidden><button class="alt" id="retake">Retake</button><button id="send">Submit</button></div>
+</div>
+<div id="view" hidden><img id="big" alt="Shift photo"><button id="viewClose">Close</button></div>
+<div id="msg" hidden role="status"></div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbxFs3HduQk_29fiO7naoyJYUpS2ClsboxkWgeJq8u_GzDBdixdjZgwzhXAFfsnqEJxK3Q/exec';
+
+const $ = id => document.getElementById(id);
+const p = new URLSearchParams(location.search);
+const store = { get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}} };
+const u = p.get('u') || store.get('ns_u'), k = p.get('k') || store.get('ns_k');
+store.set('ns_u', u); store.set('ns_k', k);
+let pin = store.get('ns_pin_' + u), me, offset = 0, rows = [], stream, facing = 'environment', pending = null, timer;
+
+function el(tag, cls, text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function msg(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,4000)}
+const fmt = t => t ? new Date(t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:true}) : 'Pending';
+const hours = r => r.outTime ? Math.floor((r.outTime-r.inTime)/3600000)+'h '+Math.floor((r.outTime-r.inTime)%3600000/60000)+'m' : '-';
+const dayStr = back => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date(Date.now()+offset-6*3600000-back*86400000));
+
+async function api(action, data){
+  let r;
+  try{
+    const res = await fetch(API_URL,{method:'POST',body:JSON.stringify(Object.assign({action,u,k,pin},data))});
+    r = await res.json();
+  }catch(e){throw new Error('Network problem. Please try again.')}
+  if(!r.ok) throw new Error(r.error);
+  if(r.now) offset = r.now - Date.now();
+  return r;
+}
+// disable the button while working, so no double entry
+async function run(btn, fn){btn.disabled=true;try{await fn()}catch(e){msg(e.message)}finally{btn.disabled=false}}
+
+async function start(){
+  if(!u||!k){msg('Please open the link sent by admin.');return}
+  try{
+    const r = await api('me');
+    if(r.needPin){$('pinBox').hidden=false;$('who').textContent=r.name;return}
+    store.set('ns_pin_'+u, pin); me = r; $('pinBox').hidden = true;
+    $('who').textContent = me.name + (me.role==='incharge' ? ' - ' + me.unit : ' - Admin');
+    if(me.role==='incharge'){$('inc').hidden=false;showShift()} else initAdmin();
+  }catch(e){
+    if(/PIN/.test(e.message)){pin='';store.set('ns_pin_'+u,'');$('pinBox').hidden=false}
+    msg(e.message);
+  }
+}
+$('pinBtn').onclick = () => run($('pinBtn'), async()=>{
+  if(!/^\d{4,6}$/.test($('pin').value)){msg('PIN must be 4 to 6 digits');return}
+  pin = $('pin').value; await start();
+});
+
+/* ---------- incharge ---------- */
+function showShift(){
+  const o = me.open;
+  $('punch').textContent = (o?'OUT':'IN') + ' - Open camera';
+  $('punch').className = o ? 'out' : '';
+  $('shiftInfo').textContent = o ? 'IN done at '+fmt(o.inTime)+' with '+o.inCount+' persons' : 'No open shift. Do IN to start.';
+}
+$('punch').onclick = () => {
+  const c = Number($('count').value);
+  if(!Number.isInteger(c)||c<1||c>500){msg('Enter number of persons');return}
+  pending = {type: me.open?'OUT':'IN', count:c};
+  openCam();
+};
+function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
+function live(on){$('video').hidden=!on;$('shot').hidden=on;$('liveBtns').hidden=!on;$('sendBtns').hidden=on}
+async function openCam(){
+  stopCam(); $('cam').hidden=false; live(true); $('snap').disabled=true;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing,width:{ideal:1280}}});
+    $('video').srcObject = stream; await $('video').play(); $('snap').disabled=false;
+  }catch(e){closeCam();msg('Camera not opening. Allow camera permission and use Chrome or Safari.')}
+}
+function closeCam(){stopCam();$('cam').hidden=true}
+$('close').onclick = closeCam;
+$('flip').onclick = () => {facing = facing==='environment'?'user':'environment'; openCam()};
+$('retake').onclick = openCam;
+$('snap').onclick = () => {
+  const v=$('video'); if(!v.videoWidth) return;
+  const w=Math.min(1000,v.videoWidth), h=Math.round(v.videoHeight*w/v.videoWidth);
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+  const x=cv.getContext('2d'); x.drawImage(v,0,0,w,h);
+  const size=Math.max(14,Math.round(w/32));
+  x.fillStyle='rgba(0,0,0,.6)'; x.fillRect(0,h-size*3,w,size*3);
+  x.fillStyle='#fff'; x.font=size+'px sans-serif';
+  x.fillText(me.unit+' | '+me.name+' | '+pending.type+' | '+pending.count+' persons',10,h-size*1.7);
+  x.fillText(fmt(Date.now()+offset)+' '+new Date(Date.now()+offset).getFullYear(),10,h-size*.5);
+  const url=cv.toDataURL('image/jpeg',0.65);
+  pending.photo=url.split(',')[1]; pending.reqId=Date.now()+'-'+Math.random().toString(36).slice(2);
+  $('shot').src=url; live(false); stopCam();
+};
+// photo stays on screen if network fails; press Submit again
+$('send').onclick = () => run($('send'), async()=>{
+  $('retake').disabled=true; msg('Uploading...');
+  try{
+    const r = await api('punch', pending);
+    me.open = r.open; const t = pending.type; pending=null;
+    closeCam(); $('count').value=''; showShift(); msg(t+' saved successfully');
+  }finally{$('retake').disabled=false}
+});
+
+/* ---------- admin ---------- */
+function options(sel, first, list){sel.textContent='';if(first){const o=el('option','',first);o.value='';sel.append(o)}list.forEach(n=>sel.append(el('option','',n)))}
+function initAdmin(){
+  $('adm').hidden=false;
+  options($('fUnit'),'All units',me.units); options($('nUnit'),'',me.units); options($('fName'),'All incharges',[]);
+  $('ownerBox').hidden = me.role!=='super';
+  setDay(0);
+}
+function setDay(back){$('from').value=$('to').value=dayStr(back);run($('load'),load)}
+$('today').onclick=()=>setDay(0); $('yest').onclick=()=>setDay(1);
+$('load').onclick=()=>run($('load'),load);
+$('from').onchange=$('to').onchange=()=>run($('load'),load);
+async function load(){
+  const from=$('from').value,to=$('to').value;
+  [['today',0],['yest',1]].forEach(([id,b])=>$(id).classList.toggle('on',from===dayStr(b)&&to===dayStr(b)));
+  if(!from||!to||from>to){msg('Select correct dates');return}
+  $('list').textContent='Loading...';
+  try{rows=(await api('report',{from,to})).rows}catch(e){$('list').textContent='';throw e}
+  const keep=$('fName').value, names=[...new Set(rows.map(r=>r.name))].sort();
+  options($('fName'),'All incharges',names); if(names.includes(keep))$('fName').value=keep;
+  draw();
+}
+const shown=()=>rows.filter(r=>(!$('fUnit').value||r.unit===$('fUnit').value)&&(!$('fName').value||r.name===$('fName').value));
+$('fUnit').onchange=$('fName').onchange=draw;
+function draw(){
+  const list=shown(); $('stats').textContent='';
+  [['Shifts',list.length],['Persons IN',list.reduce((s,r)=>s+Number(r.inCount),0)],['Working',list.filter(r=>r.status==='Working').length],
+   ['Problems',list.filter(r=>r.status==='Mismatch'||r.status==='Missing OUT').length]].forEach(([a,b])=>{
+    const c=el('div','card');c.style.margin=0;c.append(el('div','sub',a),el('div','num',b));$('stats').append(c)});
+  $('list').textContent=''; if(!list.length)$('list').append(el('div','card','No records for this date'));
+  list.forEach(r=>{
+    const c=el('div','card'); c.append(el('span','tag '+r.status.split(' ')[0],r.status),el('b','',r.name),el('div','sub',r.unit+' - '+r.date+' - Hours: '+hours(r)));
+    const g=el('div','g2');
+    [['IN',r.inTime,r.inCount],['OUT',r.outTime,r.outCount]].forEach(([type,t,n])=>{
+      const d=el('div'); d.append(el('div','sub',type+': '+fmt(t)),el('div','sub','Persons: '+(n??'-')));
+      if(t){const b=el('button','alt',type+' photo');b.onclick=()=>run(b,async()=>{
+        const x=await api('photo',{id:r.id,type});$('big').src='data:image/jpeg;base64,'+x.data;$('view').hidden=false});d.append(b)}
+      g.append(d)});
+    c.append(g); $('list').append(c);
+  });
+}
+$('viewClose').onclick=()=>$('view').hidden=true;
+$('csv').onclick=()=>{
+  const list=shown(); if(!list.length){msg('No records');return}
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const lines=[['Date','Unit','Incharge','IN time','IN persons','OUT time','OUT persons','Hours','Status']]
+    .concat(list.map(r=>[r.date,r.unit,r.name,fmt(r.inTime),r.inCount,fmt(r.outTime),r.outCount,hours(r),r.status]));
+  const a=el('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.map(l=>l.map(q).join(',')).join('\r\n')],{type:'text/csv'}));
+  a.download='night_shift_'+$('from').value+'_to_'+$('to').value+'.csv';a.click();
+};
+function tab(users){$('rep').hidden=users;$('usr').hidden=!users;$('tabU').className=users?'':'alt';$('tabR').className=users?'alt':''}
+$('tabR').onclick=()=>tab(false);
+$('tabU').onclick=()=>{tab(true);run($('tabU'),loadUsers)};
+async function loadUsers(){
+  const list=(await api('users')).users.filter(x=>x.role!=='old-owner'); $('users').textContent='';
+  list.forEach(x=>{
+    const c=el('div','card'); c.append(el('b','',x.name),el('div','sub',x.role==='incharge'?x.unit+(x.active?' - Active':' - Blocked'):'Admin'));
+    if(x.role==='incharge'){
+      const g=el('div','g2'), n=el('button','alt','New link'), t=el('button','alt',x.active?'Block':'Unblock');
+      n.onclick=()=>{if(confirm('Old link and PIN will stop working. Continue?'))run(n,async()=>showLink((await api('newLink',{id:x.id})).link))};
+      t.onclick=()=>run(t,async()=>{await api('toggle',{id:x.id});await loadUsers()});
+      g.append(n,t); c.append(g);
+    }
+    $('users').append(c);
+  });
+}
+function showLink(l){$('link').value=l;$('linkBox').hidden=false;$('linkBox').scrollIntoView()}
+$('add').onclick=()=>run($('add'),async()=>{const r=await api('addUser',{name:$('nName').value,unit:$('nUnit').value});$('nName').value='';showLink(r.link);await loadUsers()});
+$('setOwner').onclick=()=>{if(confirm('Old owner link will stop working. Continue?'))run($('setOwner'),async()=>{const r=await api('setOwner',{name:$('oName').value});$('oName').value='';showLink(r.link);await loadUsers()})};
+$('share').onclick=async()=>{const l=$('link').value;try{if(navigator.share)await navigator.share({text:l});else{await navigator.clipboard.writeText(l);msg('Link copied')}}catch(e){$('link').select()}};
+start();
+</script>
+</body>
+</html>
